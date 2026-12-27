@@ -1,0 +1,5 @@
+/* Glass appearance sliders only commit after a horizontal drag; tapping the
+ * track is ignored. Keep vertical page scrolling available while touching them. */
+.glass-slider input[type="range"] {
+  touch-action: pan-y;
+}

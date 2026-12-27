@@ -1,0 +1,7 @@
+id=oh_my_keymint
+name=CustomMyKeymint 1.5.3-无痕版
+version=1.5.3-无痕版
+versionCode=330
+author=James Clef,ITxiao6666,xiaoman,xuyi
+description=1.5.3-无痕版：基于 CMK 1.4.6-299，支持直连 SukiSU / FinaSU 内置 SUSFS（免刷外置 SUSFS 模块）与 ksu_susfs 三后端，支持 SukiSU KPM/模式识别、工具总控台、TS 密钥仓库智能匹配、GKI/LKM 自动分流与防不开机双槽原子熔断保护。
+updateJson=https://raw.githubusercontent.com/ITxiao6666/CustomMyKeymint/changelog/update.json

@@ -1,0 +1,309 @@
+/* Default unified mode applies from first paint via CSS (zero flash of classic list).
+   Switching to classic mode adds html.takr-classic-mode. */
+html:not(.takr-classic-mode) .tools-page .preference-section {
+  display: none !important;
+}
+
+html:not(.takr-classic-mode) .tools-page #boot-hash-section:not(.takr-panel-open),
+html:not(.takr-classic-mode) .tools-page #gki-guard-section:not(.takr-panel-open),
+html:not(.takr-classic-mode) .tools-page #boot-guard-section:not(.takr-panel-open),
+html:not(.takr-classic-mode) #tools-enhance #boot-hash-section:not(.takr-panel-open),
+html:not(.takr-classic-mode) #tools-enhance #gki-guard-section:not(.takr-panel-open),
+html:not(.takr-classic-mode) #tools-enhance #boot-guard-section:not(.takr-panel-open) {
+  display: none !important;
+}
+
+.takr-auto-section {
+  margin-top: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.takr-auto-section .takr-auto-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 19px 8px;
+}
+
+.takr-auto-section .takr-auto-title {
+  color: var(--m-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.takr-auto-section .takr-mode-btn {
+  appearance: none;
+  border: 1px solid var(--m-color-outline, rgba(127, 127, 127, 0.3));
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: var(--m-color-surface-container, rgba(127, 127, 127, 0.1));
+  color: var(--m-color-on-surface-variant-summary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.takr-auto-section .takr-auto-card {
+  width: 100%;
+  background: var(--m-color-surface-container);
+  color: var(--m-color-on-surface);
+  border-radius: var(--m-radius-md, 16px);
+  overflow: hidden;
+}
+
+.takr-auto-section .takr-auto-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.takr-auto-section .takr-auto-desc {
+  color: var(--m-color-on-surface-variant-summary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.takr-auto-section .takr-auto-alert {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--m-color-error, #dc2626);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.takr-auto-section .takr-auto-alert.is-info {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--m-color-primary, #2563eb);
+}
+
+.takr-auto-section .takr-auto-alert:empty {
+  display: none;
+}
+
+.takr-auto-section .takr-auto-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.takr-auto-section .takr-auto-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--m-color-surface-container-high, rgba(127, 127, 127, 0.14));
+  color: var(--m-color-on-surface-variant-summary);
+}
+
+.takr-auto-section .takr-auto-badge.is-good {
+  background: rgba(22, 163, 74, 0.14);
+  color: #16a34a;
+}
+
+.takr-auto-section .takr-auto-badge.is-warn {
+  background: rgba(217, 119, 6, 0.15);
+  color: #d97706;
+}
+
+.takr-auto-section .takr-auto-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.takr-auto-section .takr-auto-toggle-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--m-color-on-surface);
+}
+
+.takr-auto-section .takr-auto-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.takr-auto-section .takr-auto-label {
+  flex: 0 0 auto;
+  color: var(--m-color-on-surface-variant-summary);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.takr-auto-section .takr-auto-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--m-color-on-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.takr-auto-section .takr-auto-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.takr-auto-section .takr-auto-button {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  background: var(--m-color-surface-container-high, var(--m-color-surface-container));
+  color: var(--m-color-on-surface);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.takr-auto-section .takr-auto-button--primary {
+  background: var(--m-color-primary);
+  color: var(--m-color-on-primary);
+}
+
+.takr-auto-section .takr-auto-button:disabled {
+  opacity: 0.55;
+}
+
+.takr-auto-section .takr-auto-jump-title {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--m-color-on-surface-variant-summary);
+}
+
+.takr-auto-section .takr-auto-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.takr-auto-section .takr-auto-jump-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(127, 127, 127, 0.14);
+}
+
+.takr-auto-section .takr-auto-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--m-color-on-surface-variant-summary);
+  opacity: 0.9;
+}
+
+.takr-auto-section .takr-auto-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.takr-auto-section .takr-auto-chip {
+  appearance: none;
+  border: 1px solid var(--m-color-outline, rgba(127, 127, 127, 0.28));
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--m-color-on-surface);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.takr-auto-section .takr-auto-chip.is-recommended {
+  border-color: var(--m-color-primary);
+  color: var(--m-color-primary);
+  font-weight: 600;
+}
+
+.takr-auto-section .takr-auto-chip.is-active {
+  border-color: var(--m-color-primary);
+  background: var(--m-color-primary);
+  color: var(--m-color-on-primary);
+  font-weight: 600;
+}
+
+.takr-auto-section .takr-auto-status {
+  color: var(--m-color-on-surface-variant-summary);
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.takr-auto-section .takr-auto-status:empty {
+  display: none;
+}
+
+.takr-auto-section .takr-auto-status.is-error {
+  color: var(--m-color-error, #dc2626);
+}
+
+.takr-auto-section .takr-auto-status.is-success {
+  color: var(--m-color-primary);
+}
+
+.takr-repo-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--m-color-surface, #0f1117);
+  display: flex;
+  flex-direction: column;
+}
+
+.takr-repo-overlay iframe {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.takr-repo-close {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: 14px;
+  z-index: 10000;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@keyframes takrHighlightPulse {
+  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+  50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+
+.takr-jump-highlight {
+  animation: takrHighlightPulse 1.2s ease-out 1;
+}

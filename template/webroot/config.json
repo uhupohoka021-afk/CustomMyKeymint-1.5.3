@@ -1,0 +1,8 @@
+{
+    "title": "CustomMyKeymint 1.5.3-无迹版",
+    "windowResize": false,
+    "exitConfirm": false,
+    "contentSecurityPolicy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: ksu:; font-src 'self'; connect-src 'self' https://keybox.kowx712.cc; frame-src https://keybox.kowx712.cc; object-src 'none'; base-uri 'none'; form-action 'none'",
+    "backHandler": true,
+    "backInterceptor": "native"
+}

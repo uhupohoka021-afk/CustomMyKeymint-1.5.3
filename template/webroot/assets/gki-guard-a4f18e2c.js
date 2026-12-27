@@ -65,7 +65,7 @@
         detecting: '正在检测 GKI/LKM 与 SUSFS 版本…',
         appliedOk: '已应用：%s',
         appliedNone: '未检测到可应用项（LKM 模式已锁定禁用 GKI 专属项；如需 LKM 驱动请放对应 KMI 的 omk_gki_hide.ko）。',
-        appliedBuiltinNoCli: '已检测到内核内置 SUSFS，但未检出可用的 ksu_susfs、SukiSU 或 FinaSU 内置 ksud 通道；请确认使用支持 susfs 的管理器或安装匹配的 ksu_susfs。',
+        appliedBuiltinNoCli: '已检测到内核内置 SUSFS，但未检出可用的 ksu_susfs、SukiSU、BakaSU 或 FinaSU 内置 ksud 通道；请确认使用支持 susfs 的管理器或安装匹配的 ksu_susfs。',
         appliedFinasuExternal: '检测到 FinaSU 内置 SUSFS，但当前处于外部接管（external）模式且未安装 ksu_susfs；请在 FinaSU 管理器切回内置接管即可免模块直接使用。',
         appliedCliIncompatible: '已检测到内核内置 SUSFS，但检出的 ksu_susfs 工具与当前内核 ABI 不兼容，请更新与内核版本匹配的 ksu_susfs。',
         appliedGkiNoDriver: '当前为 GKI 模式，但未检测到可用的 SUSFS 工具或对应 KMI 的 omk_gki_hide.ko。',
@@ -80,6 +80,8 @@
         badgeSusfsFinasuReady: 'FinaSU 内置 SUSFS',
         badgeSusfsSukisu: 'SukiSU 内置 SUSFS %s',
         badgeSusfsSukisuReady: 'SukiSU 内置 SUSFS',
+        badgeSusfsBakasu: 'BakaSU 内置 SUSFS %s',
+        badgeSusfsBakasuReady: 'BakaSU 内置 SUSFS',
         badgeSusfsReady: 'SUSFS 已就绪',
         badgeSusfsBuiltin: 'SUSFS 内核内置',
         badgeSusfsBuiltinVer: 'SUSFS %s · 内核内置',
@@ -124,7 +126,7 @@
       detecting: 'Detecting GKI/LKM & SUSFS versions…',
       appliedOk: 'Applied: %s',
       appliedNone: 'Nothing applied (GKI features are locked in LKM mode).',
-      appliedBuiltinNoCli: 'Built-in kernel SUSFS detected, but no usable ksu_susfs, SukiSU, or FinaSU built-in ksud control was found.',
+      appliedBuiltinNoCli: 'Built-in kernel SUSFS detected, but no usable ksu_susfs, SukiSU, BakaSU, or FinaSU built-in ksud control was found.',
       appliedFinasuExternal: 'FinaSU SUSFS is in external ownership mode with no ksu_susfs binary. Switch FinaSU back to built-in mode to apply without an external module.',
       appliedCliIncompatible: 'Built-in kernel SUSFS detected, but the found ksu_susfs binary is incompatible with the kernel ABI. Update ksu_susfs to match.',
       appliedGkiNoDriver: 'GKI mode active, but no usable SUSFS tool or matching omk_gki_hide.ko was found.',
@@ -139,6 +141,8 @@
       badgeSusfsFinasuReady: 'FinaSU SUSFS Ready',
       badgeSusfsSukisu: 'SukiSU SUSFS %s',
       badgeSusfsSukisuReady: 'SukiSU SUSFS Ready',
+      badgeSusfsBakasu: 'BakaSU SUSFS %s',
+      badgeSusfsBakasuReady: 'BakaSU SUSFS Ready',
       badgeSusfsReady: 'SUSFS Ready',
       badgeSusfsBuiltin: 'SUSFS Built-in',
       badgeSusfsBuiltinVer: 'SUSFS %s · Built-in',
@@ -287,12 +291,13 @@
           list.push({ t: hasExplicitVer ? fmt(text.badgeSusfs, state.susfsVer) : text.badgeSusfsReady, c: 'is-good' })
         } else if (state.susfsKsud) {
           var isSukisu = state.susfsKsudType === 'sukisu' || state.susfsSource.indexOf('sukisu') === 0
-          list.push({
-            t: isSukisu
-              ? (hasExplicitVer ? fmt(text.badgeSusfsSukisu, state.susfsVer) : text.badgeSusfsSukisuReady)
-              : (hasExplicitVer ? fmt(text.badgeSusfsFinasu, state.susfsVer) : text.badgeSusfsFinasuReady),
-            c: 'is-good',
-          })
+          var isBakasu = state.susfsKsudType === 'bakasu' || state.susfsSource.indexOf('bakasu') === 0
+          var ksudBadge = isSukisu
+            ? (hasExplicitVer ? fmt(text.badgeSusfsSukisu, state.susfsVer) : text.badgeSusfsSukisuReady)
+            : (isBakasu
+              ? (hasExplicitVer ? fmt(text.badgeSusfsBakasu, state.susfsVer) : text.badgeSusfsBakasuReady)
+              : (hasExplicitVer ? fmt(text.badgeSusfsFinasu, state.susfsVer) : text.badgeSusfsFinasuReady))
+          list.push({ t: ksudBadge, c: 'is-good' })
         } else {
           list.push({
             t: hasExplicitVer ? fmt(text.badgeSusfsBuiltinVer, state.susfsVer) : text.badgeSusfsBuiltin,

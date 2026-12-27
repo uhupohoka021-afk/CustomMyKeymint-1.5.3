@@ -26,7 +26,7 @@ class SourceBuild(unittest.TestCase):
 
     def test_archive_identity(self):
         with patch.object(build, 'REPO_ROOT', self.base):
-            self.assertEqual(build.build_identity(), ('330', 'source'))
+            self.assertEqual(build.build_identity(), ('331', 'source'))
         self.assertEqual(build.get_version_from_cargo_toml(), '1.5.3')
 
     def test_android_config_points_at_local_bindings(self):

@@ -87,7 +87,8 @@ is_lkm_runtime() {
   if [ -f /sys/module/kernelsu/initstate ] \
     || [ -f /sys/module/ksu_lkm/initstate ] \
     || [ -f /sys/module/sukisu/initstate ] \
-    || ([ -r /proc/modules ] && awk '$1 == "kernelsu" || $1 == "ksu_lkm" || $1 == "sukisu" { f=1 } END { exit !f }' /proc/modules 2>/dev/null); then
+    || [ -f /sys/module/bakasu/initstate ] \
+    || ([ -r /proc/modules ] && awk '$1 == "kernelsu" || $1 == "ksu_lkm" || $1 == "sukisu" || $1 == "bakasu" { f=1 } END { exit !f }' /proc/modules 2>/dev/null); then
     return 0
   fi
   if [ -r "$INSTALL_ENV" ]; then
@@ -320,11 +321,11 @@ list_ksud_candidates() {
   done
   _cmd=$(command -v ksud 2>/dev/null)
   [ -n "$_cmd" ] && [ -f "$_cmd" ] && [ -x "$_cmd" ] && printf '%s\n' "$_cmd"
-  # FinaSU / SukiSU Manager APK native lib fallback.
+  # FinaSU / SukiSU / BakaSU Manager APK native lib fallback.
   for _k in /data/app/*/*/lib/arm64/libksud.so /data/app/*/lib/arm64/libksud.so; do
     [ -f "$_k" ] && [ -x "$_k" ] || continue
     case "$_k" in
-      *kernelsu*|*finasu*|*FinaSU*|*folksu*|*sukisu*|*SukiSU*) printf '%s\n' "$_k" ;;
+      *kernelsu*|*finasu*|*FinaSU*|*folksu*|*sukisu*|*SukiSU*|*bakasu*|*BakaSU*) printf '%s\n' "$_k" ;;
     esac
   done
 }
@@ -353,6 +354,31 @@ probe_sukisu_ksud() {
     _can_direct=1
   fi
   printf '%s|%s|%s\n' "$_impl" "$_kver" "$_can_direct"
+  return 0
+}
+
+# Probe BakaSU built-in `ksud susfs` control plane (returns "<variant>|<ver>|<can_direct>").
+probe_bakasu_ksud() {
+  _kbin="$1"
+  [ -f "$_kbin" ] && [ -x "$_kbin" ] || return 1
+  _raw_ver=$("$_kbin" susfs show version 2>/dev/null | head -n 3)
+  _kver=$(parse_susfs_ver "$_raw_ver")
+  if [ -z "$_kver" ]; then
+    _feat=$("$_kbin" susfs show enabled_features 2>/dev/null)
+    case "$_feat" in
+      *CONFIG_KSU_SUSFS*|*CONFIG_SUSFS*) _kver="builtin" ;;
+      *) return 1 ;;
+    esac
+  fi
+  _var=$("$_kbin" susfs show variant 2>/dev/null | head -n 1 | tr -d '\r\n ')
+  [ -n "$_var" ] || _var="GKI"
+  _can_direct=0
+  if "$_kbin" susfs --help 2>/dev/null | grep -q 'add_sus_map'; then
+    _can_direct=1
+  elif "$_kbin" susfs add_sus_map --help >/dev/null 2>&1; then
+    _can_direct=1
+  fi
+  printf '%s|%s|%s\n' "$_var" "$_kver" "$_can_direct"
   return 0
 }
 
@@ -396,9 +422,18 @@ $_mk
           ksud_flavor="sukisu"
           ;;
         *)
-          _khelp=$("$_mk" --help 2>/dev/null)
-          case "$_khelp" in
-            *kpm*susfs*|*susfs*kpm*) ksud_flavor="sukisu" ;;
+          _shelp=$("$_mk" susfs --help 2>/dev/null)
+          case "$_shelp" in
+            *add_sus_map*slot_info*|*slot_info*add_sus_map*|*add_sus_map*set_priority_uid_filter*)
+              ksud_flavor="bakasu"
+              ;;
+            *)
+              _khelp=$("$_mk" --help 2>/dev/null)
+              case "$_khelp" in
+                *kpm*susfs*|*susfs*kpm*) ksud_flavor="sukisu" ;;
+                *anykernel3*susfs*|*susfs*anykernel3*) ksud_flavor="bakasu" ;;
+              esac
+              ;;
           esac
           ;;
       esac
@@ -541,15 +576,32 @@ EOF
         fi
         break
       fi
-      _kout=$("$_ksud" susfs show version 2>/dev/null | head -n 3)
+      _bp=$(probe_bakasu_ksud "$_ksud")
+      if [ $? -eq 0 ] && [ -n "$_bp" ]; then
+        _bvar=""
+        _bver=""
+        _bdir=""
+        IFS='|' read -r _bvar _bver _bdir <<EOF
+$_bp
+EOF
+        IFS="$_old_ifs"
+        susfs_kernel=1
+        if [ -z "$susfs_ver" ] || [ "$susfs_ver" = "available" ] || [ "$susfs_ver" = "builtin" ]; then
+          susfs_ver="$_bver"
+        fi
+        if [ "$_bdir" = "1" ]; then
+          susfs_ksud="$_ksud"
+          susfs_ksud_type="bakasu"
+          [ "$susfs_source" = "none" ] && susfs_source="bakasu-ksud"
+        else
+          [ "$susfs_source" = "none" ] && susfs_source="bakasu-ksud(ro)"
+        fi
+        break
+      fi
+      _kout=$("$_ksud" susfs version 2>/dev/null | head -n 3)
       _krc=$?
       _kver=""
       [ "$_krc" -eq 0 ] && _kver=$(parse_susfs_ver "$_kout")
-      if [ -z "$_kver" ]; then
-        _kout=$("$_ksud" susfs version 2>/dev/null | head -n 3)
-        _krc=$?
-        [ "$_krc" -eq 0 ] && _kver=$(parse_susfs_ver "$_kout")
-      fi
       if [ -n "$_kver" ]; then
         susfs_kernel=1
         susfs_ver="$_kver"
@@ -625,13 +677,14 @@ read_ko_vermagic() {
 }
 
 clean_uname_release() {
-  # Strip -dirty / -ksu / -sukisu(-ultra|-nova) / -kernelsu / -susfs tags using POSIX BRE (toybox-safe).
+  # Strip -dirty / -ksu / -sukisu(-ultra|-nova) / -bakasu / -kernelsu / -susfs tags using POSIX BRE (toybox-safe).
   printf '%s' "$1" | sed \
     -e 's/-[dD][iI][rR][tT][yY]//g' \
     -e 's/-[kK][sS][uU][^-]*//g' \
     -e 's/-[sS][uU][kK][iI][sS][uU]-[uU][lL][tT][rR][aA]//g' \
     -e 's/-[sS][uU][kK][iI][sS][uU]-[nN][oO][vV][aA]//g' \
     -e 's/-[sS][uU][kK][iI][sS][uU][^-]*//g' \
+    -e 's/-[bB][aA][kK][aA][sS][uU][^-]*//g' \
     -e 's/-[kK][eE][rR][nN][eE][lL][sS][uU][^-]*//g' \
     -e 's/-[sS][uU][sS][fF][sS][^-]*//g'
 }
@@ -705,11 +758,14 @@ detect_env() {
     [ -r "$INSTALL_ENV" ] && _env_impl=$(sed -n 's/^root_impl=//p' "$INSTALL_ENV" 2>/dev/null | head -n 1 | tr -d '\r')
     if [ "$_env_impl" = "SukiSU" ] || [ "$ksud_flavor" = "sukisu" ] || [ "$susfs_ksud_type" = "sukisu" ]; then
       root_impl="SukiSU"
+    elif [ "$_env_impl" = "BakaSU" ] || [ "$ksud_flavor" = "bakasu" ] || [ "$susfs_ksud_type" = "bakasu" ]; then
+      root_impl="BakaSU"
     fi
     if [ -f /sys/module/kernelsu/initstate ] \
       || [ -f /sys/module/ksu_lkm/initstate ] \
       || [ -f /sys/module/sukisu/initstate ] \
-      || ([ -r /proc/modules ] && awk '$1 == "kernelsu" || $1 == "ksu_lkm" || $1 == "sukisu" { f=1 } END { exit !f }' /proc/modules 2>/dev/null); then
+      || [ -f /sys/module/bakasu/initstate ] \
+      || ([ -r /proc/modules ] && awk '$1 == "kernelsu" || $1 == "ksu_lkm" || $1 == "sukisu" || $1 == "bakasu" { f=1 } END { exit !f }' /proc/modules 2>/dev/null); then
       root_mode="LKM"
     elif [ "$is_gki" = "1" ]; then
       root_mode="GKI"
@@ -746,7 +802,7 @@ $(cat /proc/bootconfig 2>/dev/null)"
 
   uname_leak="clean"
   case "$uname_r" in
-    *-dirty*|*-ksu*|*-KSU*|*-sukisu*|*-SukiSU*|*-kernelsu*|*-susfs*)
+    *-dirty*|*-ksu*|*-KSU*|*-sukisu*|*-SukiSU*|*-bakasu*|*-BakaSU*|*-kernelsu*|*-susfs*)
       uname_leak="leaked"
       ;;
   esac
@@ -786,7 +842,7 @@ $(cat /proc/bootconfig 2>/dev/null)"
     lkm_loaded=1
   fi
 
-  if [ "$root_impl" = "KernelSU" ] || [ "$root_impl" = "SukiSU" ] || [ "$root_impl" = "unknown" ]; then
+  if [ "$root_impl" = "KernelSU" ] || [ "$root_impl" = "SukiSU" ] || [ "$root_impl" = "BakaSU" ] || [ "$root_impl" = "unknown" ]; then
     if is_lkm_runtime; then
       root_mode="LKM"
     fi
@@ -974,6 +1030,84 @@ apply_via_sukisu_ksud() {
 
   if [ -n "$_s_applied" ]; then
     applied="${applied}${_s_applied}"
+    return 0
+  fi
+  return 1
+}
+
+# Apply requested OMK SUSFS rules live via BakaSU built-in `ksud susfs` snake_case subcommands.
+# Does not mutate BakaSU Manager's persistent `/data/adb/ksu/.susfs.json` config.
+apply_via_bakasu_ksud() {
+  _b_applied=""
+
+  if [ "$opt_cmdline" = "1" ]; then
+    if [ "$cmdline_leak" = "leaked" ] || [ -n "$vb_hash" ]; then
+      cl_tmp="$STATE_DIR/gki-cmdline.txt"
+      clean_cl=""
+      if [ -s /proc/bootconfig ]; then
+        clean_cl=$(sanitize_bootconfig "$vb_hash")
+      elif [ -r /proc/cmdline ]; then
+        clean_cl=$(sanitize_cmdline "$(cat /proc/cmdline 2>/dev/null)" "$vb_hash")
+      fi
+      if [ -n "$clean_cl" ]; then
+        printf '%s\n' "$clean_cl" >"$cl_tmp" 2>/dev/null
+        chmod 600 "$cl_tmp" 2>/dev/null
+        if "$susfs_ksud" susfs set_cmdline_or_bootconfig "$cl_tmp" >/dev/null 2>&1; then
+          susfs_cmdline_ok=1
+          _b_applied="${_b_applied}cmdline(bakasu),"
+          log_msg "applied BakaSU SUSFS bootconfig/cmdline spoof"
+        fi
+      fi
+    else
+      log_msg "skipped BakaSU SUSFS cmdline spoof: already clean and no custom vb_hash"
+    fi
+  fi
+
+  if [ "$opt_maps" = "1" ]; then
+    _maps_ok=0
+    for _m in \
+      "$MODDIR/libs/arm64-v8a/libomk_engineer.so" \
+      "$MODDIR/libs/arm64-v8a/inject" \
+      "$MODDIR/zygisk/arm64-v8a.so" \
+      "$MODDIR/libs/x86_64/libomk_engineer.so" \
+      "$MODDIR/libs/x86_64/inject" \
+      "$MODDIR/zygisk/x86_64.so"; do
+      [ -e "$_m" ] || continue
+      if "$susfs_ksud" susfs add_sus_map "$_m" >/dev/null 2>&1; then
+        _maps_ok=1
+      fi
+    done
+    [ "$_maps_ok" = "1" ] && { _b_applied="${_b_applied}maps(bakasu),"; log_msg "applied BakaSU SUSFS maps hide"; }
+  fi
+
+  if [ "$opt_uname" = "1" ]; then
+    if [ "$opt_uname_val" = "auto" ] || [ -z "$opt_uname_val" ]; then
+      target_rel=$(clean_uname_release "$uname_r")
+    else
+      target_rel="$opt_uname_val"
+    fi
+    if [ -n "$target_rel" ] && [ "$target_rel" != "$uname_r" ]; then
+      if "$susfs_ksud" susfs set_uname "$target_rel" "${uname_v:-default}" >/dev/null 2>&1; then
+        susfs_uname_ok=1
+        _b_applied="${_b_applied}uname(bakasu),"
+        log_msg "applied BakaSU SUSFS uname spoof: $target_rel"
+      fi
+    fi
+  fi
+
+  if [ "$opt_paths" = "1" ]; then
+    _paths_ok=0
+    for _p in /data/adb/omk; do
+      [ -e "$_p" ] || continue
+      if "$susfs_ksud" susfs add_sus_path "$_p" >/dev/null 2>&1; then
+        _paths_ok=1
+      fi
+    done
+    [ "$_paths_ok" = "1" ] && { _b_applied="${_b_applied}paths(bakasu),"; log_msg "applied BakaSU SUSFS VFS path hide (/data/adb/omk)"; }
+  fi
+
+  if [ -n "$_b_applied" ]; then
+    applied="${applied}${_b_applied}"
     return 0
   fi
   return 1
@@ -1271,13 +1405,13 @@ if [ "$MODE" = "apply" ]; then
 
   # 1-4. SUSFS rules (GKI ONLY):
   #      - Prefer external ksu_susfs CLI when present;
-  #      - Otherwise use SukiSU / FinaSU built-in `ksud susfs` control plane directly (no external SUSFS module needed!).
+  #      - Otherwise use SukiSU / BakaSU / FinaSU built-in `ksud susfs` control plane directly (no external SUSFS module needed!).
   if [ "$gki_allowed" = "1" ] && [ -z "$susfs_bin" ] && [ -n "$susfs_ksud" ]; then
-    if [ "$susfs_ksud_type" = "sukisu" ]; then
-      apply_via_sukisu_ksud || true
-    else
-      apply_via_finasu_ksud || true
-    fi
+    case "$susfs_ksud_type" in
+      sukisu) apply_via_sukisu_ksud || true ;;
+      bakasu) apply_via_bakasu_ksud || true ;;
+      *)      apply_via_finasu_ksud || true ;;
+    esac
   fi
 
   # 1. /proc/bootconfig or /proc/cmdline Verified Boot spoofing via ksu_susfs CLI (GKI ONLY).

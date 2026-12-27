@@ -200,7 +200,7 @@ list_ksud_candidates() {
   for _k in /data/app/*/*/lib/arm64/libksud.so /data/app/*/lib/arm64/libksud.so; do
     [ -f "$_k" ] && [ -x "$_k" ] || continue
     case "$_k" in
-      *kernelsu*|*finasu*|*FinaSU*|*folksu*|*sukisu*|*SukiSU*) printf '%s\n' "$_k" ;;
+      *kernelsu*|*finasu*|*FinaSU*|*folksu*|*sukisu*|*SukiSU*|*bakasu*|*BakaSU*) printf '%s\n' "$_k" ;;
     esac
   done
 }
@@ -228,6 +228,30 @@ probe_sukisu_ksud() {
     _can_direct=1
   fi
   printf '%s|%s|%s\n' "$_impl" "$_kver" "$_can_direct"
+  return 0
+}
+
+probe_bakasu_ksud() {
+  _kbin="$1"
+  [ -f "$_kbin" ] && [ -x "$_kbin" ] || return 1
+  _raw_ver=$("$_kbin" susfs show version 2>/dev/null | head -n 3)
+  _kver=$(parse_susfs_ver "$_raw_ver")
+  if [ -z "$_kver" ]; then
+    _feat=$("$_kbin" susfs show enabled_features 2>/dev/null)
+    case "$_feat" in
+      *CONFIG_KSU_SUSFS*|*CONFIG_SUSFS*) _kver="builtin" ;;
+      *) return 1 ;;
+    esac
+  fi
+  _var=$("$_kbin" susfs show variant 2>/dev/null | head -n 1 | tr -d '\r\n ')
+  [ -n "$_var" ] || _var="GKI"
+  _can_direct=0
+  if "$_kbin" susfs --help 2>/dev/null | grep -q 'add_sus_map'; then
+    _can_direct=1
+  elif "$_kbin" susfs add_sus_map --help >/dev/null 2>&1; then
+    _can_direct=1
+  fi
+  printf '%s|%s|%s\n' "$_var" "$_kver" "$_can_direct"
   return 0
 }
 
@@ -271,9 +295,18 @@ $_mk
           KSUD_FLAVOR="sukisu"
           ;;
         *)
-          _khelp=$("$_mk" --help 2>/dev/null)
-          case "$_khelp" in
-            *kpm*susfs*|*susfs*kpm*) KSUD_FLAVOR="sukisu" ;;
+          _shelp=$("$_mk" susfs --help 2>/dev/null)
+          case "$_shelp" in
+            *add_sus_map*slot_info*|*slot_info*add_sus_map*|*add_sus_map*set_priority_uid_filter*)
+              KSUD_FLAVOR="bakasu"
+              ;;
+            *)
+              _khelp=$("$_mk" --help 2>/dev/null)
+              case "$_khelp" in
+                *kpm*susfs*|*susfs*kpm*) KSUD_FLAVOR="sukisu" ;;
+                *anykernel3*susfs*|*susfs*anykernel3*) KSUD_FLAVOR="bakasu" ;;
+              esac
+              ;;
           esac
           ;;
       esac
@@ -414,15 +447,32 @@ EOF
         fi
         break
       fi
-      _kout=$("$_ksud" susfs show version 2>/dev/null | head -n 3)
+      _bp=$(probe_bakasu_ksud "$_ksud")
+      if [ $? -eq 0 ] && [ -n "$_bp" ]; then
+        _bvar=""
+        _bver=""
+        _bdir=""
+        IFS='|' read -r _bvar _bver _bdir <<EOF
+$_bp
+EOF
+        IFS="$_old_ifs"
+        SUSFS_KERNEL=1
+        if [ -z "$SUSFS_VER" ] || [ "$SUSFS_VER" = "available" ] || [ "$SUSFS_VER" = "builtin" ]; then
+          SUSFS_VER="$_bver"
+        fi
+        if [ "$_bdir" = "1" ]; then
+          SUSFS_KSUD="$_ksud"
+          SUSFS_KSUD_TYPE="bakasu"
+          [ "$SUSFS_SOURCE" = "none" ] && SUSFS_SOURCE="bakasu-ksud"
+        else
+          [ "$SUSFS_SOURCE" = "none" ] && SUSFS_SOURCE="bakasu-ksud(ro)"
+        fi
+        break
+      fi
+      _kout=$("$_ksud" susfs version 2>/dev/null | head -n 3)
       _krc=$?
       _kver=""
       [ "$_krc" -eq 0 ] && _kver=$(parse_susfs_ver "$_kout")
-      if [ -z "$_kver" ]; then
-        _kout=$("$_ksud" susfs version 2>/dev/null | head -n 3)
-        _krc=$?
-        [ "$_krc" -eq 0 ] && _kver=$(parse_susfs_ver "$_kout")
-      fi
       if [ -n "$_kver" ]; then
         SUSFS_KERNEL=1
         SUSFS_VER="$_kver"
@@ -493,9 +543,14 @@ if [ "$BOOTMODE" ] && [ "$KSU" ]; then
   if [ "$KSU_SUKISU" = "true" ] || [ "$KSU_SUKISU" = "1" ] \
     || [ "$KSUD_FLAVOR" = "sukisu" ]; then
     ROOT_IMPL="SukiSU"
+  elif [ "$BAKASU" = "true" ] || [ "$BAKASU" = "1" ] \
+    || [ "$KSU_BAKASU" = "true" ] || [ "$KSU_BAKASU" = "1" ] \
+    || [ "$KSUD_FLAVOR" = "bakasu" ]; then
+    ROOT_IMPL="BakaSU"
   else
     case "$KSU_VER" in
       *SukiSU*|*sukisu*|*Nova*) ROOT_IMPL="SukiSU" ;;
+      *BakaSU*|*bakasu*) ROOT_IMPL="BakaSU" ;;
     esac
   fi
   if [ "$KSU_LKM" = "true" ] || [ "$KSU_LKM" = "1" ] \
@@ -504,7 +559,8 @@ if [ "$BOOTMODE" ] && [ "$KSU" ]; then
     || [ -f /sys/module/kernelsu/initstate ] \
     || [ -f /sys/module/ksu_lkm/initstate ] \
     || [ -f /sys/module/sukisu/initstate ] \
-    || ([ -r /proc/modules ] && awk '$1 == "kernelsu" || $1 == "ksu_lkm" || $1 == "sukisu" { f=1 } END { exit !f }' /proc/modules 2>/dev/null); then
+    || [ -f /sys/module/bakasu/initstate ] \
+    || ([ -r /proc/modules ] && awk '$1 == "kernelsu" || $1 == "ksu_lkm" || $1 == "sukisu" || $1 == "bakasu" { f=1 } END { exit !f }' /proc/modules 2>/dev/null); then
     ROOT_MODE="LKM"
   elif [ "$IS_GKI" = "1" ]; then
     ROOT_MODE="GKI"
@@ -912,6 +968,8 @@ if [ "$HAS_SUSFS" = "1" ] && [ "$GKI_ALLOWED" = "1" ]; then
     ui_print "- SUSFS 状态: 已检测到内核内置 (${SUSFS_VER_DISP}, 来源: ${SUSFS_SOURCE}) · 工具: $SUSFS_BIN"
   elif [ -n "$SUSFS_KSUD" ] && [ "$SUSFS_KSUD_TYPE" = "sukisu" ]; then
     ui_print "- SUSFS 状态: 已直连 SukiSU 内置 SUSFS (${SUSFS_VER_DISP}, 免外置模块) · 后端: $SUSFS_KSUD"
+  elif [ -n "$SUSFS_KSUD" ] && [ "$SUSFS_KSUD_TYPE" = "bakasu" ]; then
+    ui_print "- SUSFS 状态: 已直连 BakaSU 内置 SUSFS (${SUSFS_VER_DISP}, 免外置模块) · 后端: $SUSFS_KSUD"
   elif [ -n "$SUSFS_KSUD" ]; then
     ui_print "- SUSFS 状态: 已直连 FinaSU 内置 SUSFS (${SUSFS_VER_DISP}, 免外置模块) · 后端: $SUSFS_KSUD"
   elif [ "$SUSFS_FINASU_OWN" = "external" ] || [ "$SUSFS_FINASU_OWN" = "switching" ]; then

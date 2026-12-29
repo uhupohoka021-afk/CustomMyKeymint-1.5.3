@@ -42,7 +42,7 @@ dependencies = [
  "ring",
  "rsbinder",
  "rsbinder-aidl",
- "rsproperties",
+ "rsproperties 0.7.0",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1619,7 +1619,7 @@ dependencies = [
  "pkcs1",
  "pkcs8 0.11.0",
  "quick-xml",
- "rsproperties",
+ "rsproperties 0.7.0",
  "sec1",
  "serde",
  "spki 0.8.1",
@@ -2563,7 +2563,7 @@ dependencies = [
  "rsbinder-aidl",
  "rsbinder-fmq",
  "rsbinder-macros",
- "rsproperties",
+ "rsproperties 0.6.0",
  "rustix",
  "tokio",
 ]
@@ -2610,6 +2610,20 @@ name = "rsproperties"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e92cdbbe82223006ba7f16e6178dd9b24fbb967d000a096e8dc4129560d7ab41"
+dependencies = [
+ "log",
+ "pretty-hex",
+ "rustix",
+ "thiserror 2.0.21",
+ "zerocopy",
+ "zerocopy-derive",
+]
+
+[[package]]
+name = "rsproperties"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1170f2bc5c40fc656d215aec11601e772bc9e4adbcf52504d6849673261048b1"
 dependencies = [
  "log",
  "pretty-hex",
